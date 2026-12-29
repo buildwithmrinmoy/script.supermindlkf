@@ -1,5 +1,7 @@
 # Niyam Algo Trading Bot (Node.js)
 
+For GitHub Actions deployment to aaPanel, see [automatic deployment setup](docs/deployment.md).
+
 A lightweight, **zero-dependency Node.js** (built-in modules + native `fetch`) algorithmic futures trading bot for **Niyam Exchange**, featuring an autonomous **LONG vs. SHORT** direction selector, leverage management, risk guards, and a local mock exchange server.
 
 ---
