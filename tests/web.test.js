@@ -34,7 +34,7 @@ test("invalid web ports fail before binding", async () => {
     await assert.rejects(startStatusServer({ port, state: {} }), /WEB_PORT/);
   }
 });
-test("CLI serves the status page from dotenv without starting live trading", { timeout: 15000 }, async (t) => {
+test("PM2-style ESM launcher serves status from dotenv without starting live trading", { timeout: 15000 }, async (t) => {
   const { spawn } = await import("node:child_process");
   const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
@@ -55,7 +55,11 @@ test("CLI serves the status page from dotenv without starting live trading", { t
   const env = { ...process.env };
   // The fixture must use only its own fake credentials, never a developer's env.
   for (const key of ["NIYAM_API_KEY", "NIYAM_API_SECRET", "NIYAM_FAPI_BASE_URL", "NIYAM_API_BASE_URL", "WEB_PORT", "WEB_HOST", "DRY_RUN", "PLACE_NEW_ORDER", "STATE_FILE"]) delete env[key];
-  const child = spawn(process.execPath, ["src/main.js", "--env-file", envFile, "--dry-run"], {
+  const { fileURLToPath } = await import("node:url");
+  env.pm_exec_path = fileURLToPath(new URL("../src/main.js", import.meta.url));
+  const wrapper = path.join(dir, "pm2-wrapper.cjs");
+  await writeFile(wrapper, "import(" + JSON.stringify(new URL("../src/main.js", import.meta.url).href) + ");");
+  const child = spawn(process.execPath, [wrapper, "--env-file", envFile, "--dry-run"], {
     cwd: new URL("..", import.meta.url), env, stdio: ["ignore", "pipe", "pipe"],
   });
   t.after(async () => {

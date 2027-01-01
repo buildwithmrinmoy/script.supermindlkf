@@ -264,8 +264,10 @@ export async function main(argv = process.argv.slice(2)) {
   return 0;
 }
 
+// PM2 imports ESM from its own launcher; argv[1] still names that launcher.
+const entryPath = process.env.pm_exec_path || process.argv[1];
 const isDirectRun =
-  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  entryPath && path.resolve(entryPath) === fileURLToPath(import.meta.url);
 
 if (isDirectRun) {
   main().then((code) => {
