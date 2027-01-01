@@ -158,15 +158,15 @@ WEB_HEALTH_URL=http://127.0.0.1:3000/healthz
 ```
 
 The VPS is `107.174.64.155`. The DNS A record for
-`supermindlkf.in.shreesaisamiti.in` must point there. In the
-`shreesaisamiti.in` DNS zone the record name is `supermindlkf.in`.
+`script.supermindlkf.in` must point there. In the
+`supermindlkf.in` DNS zone the record name is `script`.
 Remove any conflicting AAAA record if the VPS has no configured IPv6 route.
 
 While DNS is pending, verify the site at `http://107.174.64.155/`.
 After public DNS resolves to the VPS, issue HTTPS and enable renewal:
 
 ```bash
-certbot --nginx -d supermindlkf.in.shreesaisamiti.in --redirect
+certbot --nginx -d script.supermindlkf.in --redirect
 systemctl status certbot.timer
 ```
 
