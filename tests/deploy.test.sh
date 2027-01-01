@@ -86,6 +86,18 @@ head_is "$old"
 [[ "$(cat "$fixture/status")" == online ]]
 echo 'PASS: failed restart rolls code back and restarts previous release'
 
+
+# A website check failure must roll the bot release back too.
+git -C "$fixture/server" reset --hard -q "$old"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$fixture/bin/curl"
+chmod +x "$fixture/bin/curl"
+printf '\nWEB_HEALTH_URL=http://127.0.0.1:3000/healthz\n' >> "$fixture/config"
+release
+reject
+head_is "$old"
+[[ "$(cat "$fixture/status")" == online ]]
+echo 'PASS: failed website health check restores previous release'
+sed -i '/^WEB_HEALTH_URL=/d' "$fixture/config"
 printf 'server edit\n' > "$fixture/server/src/main.js"
 release
 reject

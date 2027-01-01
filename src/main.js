@@ -7,7 +7,8 @@ import { parseArgs } from "node:util";
 
 import { TradingBot } from "./bot.js";
 import { NiyamAPIError } from "./client.js";
-import { BotConfig } from "./config.js";
+import { BotConfig, loadDotenv } from "./config.js";
+import { startStatusServer } from "./web.js";
 import { createLogger, setLogLevel } from "./logger.js";
 
 const HELP_TEXT = `Usage: niyam-bot [options]
@@ -198,13 +199,32 @@ export async function main(argv = process.argv.slice(2)) {
   }
   const intervalMs = computedIntervalMs;
   let cycleNum = 0;
+  const publicState = { dryRun: config.dryRun, cycleStatus: "waiting", lastCycleAt: null };
+  const webEnv = loadDotenv(path.resolve(args["env-file"] ?? ".env"), { ...process.env });
+  let statusServer;
+  if (webEnv.WEB_PORT) {
+    try {
+      statusServer = await startStatusServer({
+        port: webEnv.WEB_PORT, host: webEnv.WEB_HOST || "127.0.0.1", state: publicState,
+      });
+      logger.info("Read-only status server listening on " + JSON.stringify(statusServer.address()));
+    } catch (err) {
+      logger.error("Status server failed: " + err.message);
+      process.off("SIGINT", handleSignal);
+      process.off("SIGTERM", handleSignal);
+      return 2;
+    }
+  }
 
   try {
     while (!stopController.signal.aborted) {
       cycleNum += 1;
       logger.info(`--- Cycle #${cycleNum} ---`);
+      publicState.cycleStatus = "running";
       try {
         const result = await bot.runCycle();
+        publicState.cycleStatus = "ok";
+        publicState.lastCycleAt = new Date().toISOString();
         if (
           args["exit-on-close"] &&
           (result.noPositions || result.decisions.some((d) => d.action === "CLOSED"))
@@ -213,6 +233,8 @@ export async function main(argv = process.argv.slice(2)) {
           break;
         }
       } catch (err) {
+        publicState.cycleStatus = "error";
+        publicState.lastCycleAt = new Date().toISOString();
         if (err instanceof NiyamAPIError) {
           logger.error(`API error during cycle #${cycleNum}: ${err.message}`);
         } else {
@@ -228,6 +250,12 @@ export async function main(argv = process.argv.slice(2)) {
       }
     }
   } finally {
+    if (statusServer) {
+      await new Promise(resolve => {
+        statusServer.close(resolve);
+        statusServer.closeAllConnections();
+      });
+    }
     process.off("SIGINT", handleSignal);
     process.off("SIGTERM", handleSignal);
   }

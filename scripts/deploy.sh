@@ -90,5 +90,9 @@ for attempt in {1..5}; do
   read -r current_id status restarts < <(process_info)
   [[ "$current_id" == "$process_id" && "$status" == online && "$restarts" == "$baseline" ]]
 done
+if [[ -n "${WEB_HEALTH_URL:-}" ]]; then
+  [[ "$WEB_HEALTH_URL" =~ ^http://127\.0\.0\.1:[0-9]+/healthz$ ]] || { echo 'Invalid WEB_HEALTH_URL'; false; }
+  curl --fail --silent --show-error --max-time 5 "$WEB_HEALTH_URL" >/dev/null
+fi
 trap - ERR
 echo "Deployed $commit; existing aaPanel process is online. Check application logs for exchange/API errors."

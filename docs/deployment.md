@@ -7,7 +7,7 @@ Run workflow** on `main`. Deployment stays disabled until setup is complete.
 The workflow deploys the exact tested commit over SSH. It updates the existing
 clone at `/www/niyam-bot/script.supermindlkf` and restarts the existing aaPanel
 PM2 process. It preserves the server `.env` and ignored risk state and never
-creates an extra trading process. No domain configuration is involved.
+creates an extra trading process. The optional public status website is described below.
 
 ## 1. Find your existing PM2 settings
 
@@ -128,3 +128,48 @@ that logs API errors while staying alive may still pass this process check.
 The project currently has no npm dependencies. If dependencies are added,
 extend deployment to install the locked production dependencies before
 restarting.
+
+
+## Public status website
+
+The existing bot process can serve a read-only runtime page without starting
+a second trading process. Add to the server's private `.env`:
+
+```dotenv
+WEB_HOST=127.0.0.1
+WEB_PORT=3000
+```
+
+These values are optional; without WEB_PORT the bot keeps its CLI-only behavior.
+The page exposes execution mode and cycle status, with no credentials, account
+details, logs, file access, or trading controls. An exchange-cycle error is shown
+as "Needs attention"; an HTTP 200 is only proof the web service is available.
+
+Nginx on this server uses `scripts/nginx.conf` and
+`scripts/nginx-proxy.conf` (installed as the referenced snippet). It forwards
+only the status page and its endpoints to the loopback Node listener.
+Keep the repository outside the public document root.
+
+Add this to `/etc/niyam-bot-deploy.conf` to make a failed website health check
+roll back a deployment:
+
+```bash
+WEB_HEALTH_URL=http://127.0.0.1:3000/healthz
+```
+
+The VPS is `107.174.64.155`. The DNS A record for
+`supermindlkf.in.shreesaisamiti.in` must point there. In the
+`shreesaisamiti.in` DNS zone the record name is `supermindlkf.in`.
+Remove any conflicting AAAA record if the VPS has no configured IPv6 route.
+
+While DNS is pending, verify the site at `http://107.174.64.155/`.
+After public DNS resolves to the VPS, issue HTTPS and enable renewal:
+
+```bash
+certbot --nginx -d supermindlkf.in.shreesaisamiti.in --redirect
+systemctl status certbot.timer
+```
+
+The system Nginx configuration lives under `/etc/nginx`; the bot process
+remains managed by aaPanel's existing PM2 instance. Do not install a second
+web server on ports 80/443 while this Nginx instance is running.
